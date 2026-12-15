@@ -65,25 +65,33 @@ def compare(results_dir, baseline, n_boot=2000, seed=0):
     note = (f"Baseline: {baseline}. Each resample draws the same customers for both models, and AUC is "
             "averaged over seeds before taking the difference.")
     lines = [title, "", note, "",
-             "| Run | Δ AUC | 95% CI | p | SE of Δ (paired) | SE of AUC alone |",
-             "|---|---|---|---|---|---|"]
+             "| Run | Δ AUC | 95% CI | bootstrap p | z (Δ / SE) | SE of Δ (paired) | SE of AUC alone |",
+             "|---|---|---|---|---|---|---|"]
     for r in rows:
         flag = " *" if r["ci_lo"] > 0 or r["ci_hi"] < 0 else ""
+        p_text = f"<{2 / n_boot:.3f}" if r["p"] == 0 else f"{r['p']:.3f}"
+        z = abs(r["delta"]) / r["paired_se"] if r["paired_se"] > 0 else float("nan")
         lines.append(f"| {r['run']} | {r['delta']:+.4f}{flag} | [{r['ci_lo']:+.4f}, {r['ci_hi']:+.4f}] | "
-                     f"{r['p']:.3f} | {r['paired_se']:.4f} | {r['unpaired_se']:.4f} |")
-    lines += ["", "\\* 95% CI excludes 0. No correction for running many comparisons."]
+                     f"{p_text} | {z:.1f} | {r['paired_se']:.4f} | {r['unpaired_se']:.4f} |")
+    footnote = (f"\\* 95% CI excludes 0. No correction for running {len(rows)} comparisons "
+                f"(Bonferroni threshold: p < {0.05 / len(rows):.4f}). With {n_boot} resamples the bootstrap p "
+                f"cannot resolve values below {2 / n_boot:.3f}; the z column gives a normal approximation for those.")
+    lines += ["", footnote]
     with open(os.path.join(results_dir, "COMPARISON.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     return rows
 
 
+BASELINE = "transformer (pre-LN, learned PE, AdamW, warmup)"
+
+
 def main():
-    from .run_all import ABLATIONS
     ap = argparse.ArgumentParser()
     ap.add_argument("results_dir")
+    ap.add_argument("--baseline", default=BASELINE)
     ap.add_argument("--n_boot", type=int, default=2000)
     args = ap.parse_args()
-    compare(args.results_dir, ABLATIONS[0][1], n_boot=args.n_boot)
+    compare(args.results_dir, args.baseline, n_boot=args.n_boot)
     with open(os.path.join(args.results_dir, "COMPARISON.md")) as f:
         print(f.read())
 

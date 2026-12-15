@@ -52,3 +52,25 @@ def test_run_all_saves_predictions_and_writes_comparison(tmp_path):
     assert preds["preds"].shape == (3, len(preds["y"]))
     text = (out / "COMPARISON.md").read_text()
     assert "post-LN" in text and "no LayerNorm" in text
+
+
+def test_cli_baseline_matches_run_all():
+    from src.compare import BASELINE
+    from src.run_all import ABLATIONS
+    assert BASELINE == ABLATIONS[0][1]
+
+
+def test_zero_bootstrap_p_is_reported_as_a_bound(tmp_path):
+    import json
+
+    from src.compare import compare
+    y, s, rng = _data()
+    preds = np.stack([s, s + 2.0 * (y - 0.5), s + rng.normal(scale=0.05, size=len(y))]).astype(np.float32)
+    np.savez_compressed(tmp_path / "test_preds.npz", y=y, ids=np.arange(len(y)), preds=preds)
+    (tmp_path / "test_preds_runs.json").write_text(json.dumps(
+        [{"run": "base", "seed": 0}, {"run": "much better", "seed": 0}, {"run": "same", "seed": 0}]))
+    compare(str(tmp_path), "base", n_boot=200)
+    text = (tmp_path / "COMPARISON.md").read_text()
+    assert "| <0.010 |" in text
+    assert "0.000 |" not in text
+    assert "Bonferroni threshold: p < 0.0250" in text
