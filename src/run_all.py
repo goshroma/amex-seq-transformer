@@ -5,7 +5,13 @@ import time
 
 import torch
 
-from .analysis import attention_by_month, plot_attention, plot_curves, plot_grad_norms, write_report
+from .analysis import (
+    attention_by_month,
+    plot_attention,
+    plot_curves,
+    plot_grad_norms,
+    write_report,
+)
 from .baseline import run_xgboost
 from .data import prepare
 from .metrics import evaluate
@@ -41,6 +47,7 @@ def main():
     ap.add_argument("--batch_size", type=int, default=256)
     ap.add_argument("--only", nargs="*", default=None, help="run only these ablation groups")
     ap.add_argument("--skip_xgb", action="store_true")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0], help="model seeds; the data split stays fixed")
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
 
@@ -54,47 +61,56 @@ def main():
 
     results, histories = [], {}
     if not args.skip_xgb and (args.only is None or "model" in args.only):
-        print("[model] XGBoost on aggregated features")
-        m, _ = run_xgboost(tr, va, te)
-        results.append({"group": "model", "run": "XGBoost (aggregated)", **m})
+        for seed in args.seeds:
+            print(f"[model] XGBoost on aggregated features, seed {seed}")
+            m, _ = run_xgboost(tr, va, te, seed=seed)
+            results.append({"group": "model", "run": "XGBoost (aggregated)", "seed": seed, **m})
 
     base_model = None
     for group, name, override in ABLATIONS:
         if args.only is not None and group not in args.only and group != "baseline":
             continue
-        print(f"[{group}] {name}")
-        cfg = {"epochs": args.epochs, "batch_size": args.batch_size, **override}
-        model, hist, info = train(cfg, tr, va, device)
-        histories[name] = hist
-        diverged = any(e.get("diverged") for e in hist)
-        metrics = evaluate(te.y, predict(model, te, device)) if not diverged else {"auc": float("nan"), "amex": float("nan"), "brier": float("nan")}
-        results.append({"group": group, "run": name + (" (diverged)" if diverged else ""), **metrics,
-                        "n_params": info["n_params"], "epochs": len([e for e in hist if "val" in e])})
-        if group == "baseline":
-            base_model = model
+        for seed in args.seeds:
+            print(f"[{group}] {name}, seed {seed}")
+            cfg = {"epochs": args.epochs, "batch_size": args.batch_size, "seed": seed, **override}
+            model, hist, info = train(cfg, tr, va, device)
+            histories[f"{name}|seed{seed}"] = hist
+            if info["has_checkpoint"]:
+                metrics = evaluate(te.y, predict(model, te, device))
+            else:
+                metrics = {"auc": float("nan"), "amex": float("nan"), "brier": float("nan")}
+            results.append({"group": group, "run": name, "seed": seed, **metrics, "n_params": info["n_params"],
+                            "epochs": len([e for e in hist if "val" in e]), "diverged_epoch": info["diverged_epoch"]})
+            if group == "baseline" and seed == args.seeds[0]:
+                base_model = model
 
     with open(os.path.join(args.out, "histories.json"), "w") as f:
         json.dump(histories, f)
 
+    first = {k.split("|")[0]: v for k, v in histories.items() if k.endswith(f"|seed{args.seeds[0]}")}
     base = ABLATIONS[0][1]
     groups = {}
     for g, n, _ in ABLATIONS[1:]:
         groups.setdefault(g, [base]).append(n)
-    plot_curves(histories, {k: v for k, v in groups.items() if k in ("normalization", "optimizer", "warmup", "positional")},
+    plot_curves(first, {k: v for k, v in groups.items() if k in ("normalization", "optimizer", "warmup", "positional")},
                 os.path.join(args.out, "curves_core.png"))
-    plot_curves(histories, {k: v for k, v in groups.items() if k in ("heads", "depth", "dropout", "init")},
+    plot_curves(first, {k: v for k, v in groups.items() if k in ("heads", "depth", "dropout", "init")},
                 os.path.join(args.out, "curves_capacity.png"))
-    plot_grad_norms(histories, [base, "post-LN", "no LayerNorm"], os.path.join(args.out, "grad_norms_normalization.png"))
+    plot_grad_norms(first, [base, "post-LN", "no LayerNorm"], os.path.join(args.out, "grad_norms_normalization.png"))
 
     if base_model is not None:
         att = attention_by_month(base_model, te, device)
-        att.to_csv(os.path.join(args.out, "attention_by_month.csv"), index=False)
-        plot_attention(att, os.path.join(args.out, "attention_by_month.png"))
+        if att.empty:
+            print("no full-length (13-statement) test customers in both classes; skipping attention analysis")
+        else:
+            att.to_csv(os.path.join(args.out, "attention_by_month.csv"), index=False)
+            plot_attention(att, os.path.join(args.out, "attention_by_month.png"))
         torch.save(base_model.state_dict(), os.path.join(args.out, "baseline_transformer.pt"))
 
     write_report(results, {"data": args.data, "n_customers": n_total, "device": device,
-                           "epochs": args.epochs, "runtime_min": round((time.time() - t0) / 60, 1)}, args.out)
-    print(open(os.path.join(args.out, "RESULTS.md")).read())
+                           "epochs": args.epochs, "seeds": args.seeds, "runtime_min": round((time.time() - t0) / 60, 1)}, args.out)
+    with open(os.path.join(args.out, "RESULTS.md")) as f:
+        print(f.read())
 
 
 if __name__ == "__main__":

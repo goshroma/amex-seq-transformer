@@ -2,6 +2,7 @@ import json
 import os
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -96,14 +97,31 @@ def plot_grad_norms(histories, names, path):
 
 def write_report(results, meta, out_dir):
     df = pd.DataFrame(results)
+    if "diverged_epoch" not in df:
+        df["diverged_epoch"] = np.nan
     df.to_csv(os.path.join(out_dir, "ablations.csv"), index=False)
-    lines = [f"# Results ({meta['data']}, {meta['n_customers']} customers, device {meta['device']})", ""]
-    lines.append("| Group | Run | Test AUC | AmEx metric | Brier | Params | Epochs |")
+    agg = df.groupby(["group", "run"], sort=False).agg(
+        auc_mean=("auc", "mean"), auc_std=("auc", "std"), amex_mean=("amex", "mean"), amex_std=("amex", "std"),
+        brier_mean=("brier", "mean"), n_seeds=("seed", "count"),
+        diverged=("diverged_epoch", lambda s: int(s.notna().sum())),
+    ).reset_index()
+    base = agg.loc[agg["group"] == "baseline", "auc_mean"]
+    base_auc = float(base.iloc[0]) if len(base) else float("nan")
+    n_seeds = len(meta["seeds"])
+    lines = [f"# Results ({meta['data']}, {meta['n_customers']} customers, {n_seeds} seed(s), device {meta['device']})", ""]
+    if n_seeds == 1:
+        lines += ["Single seed: differences under about 0.005 AUC should not be read as real effects.", ""]
+    lines.append("| Group | Run | Test AUC | Δ AUC vs baseline | AmEx metric | Brier | Diverged runs |")
     lines.append("|---|---|---|---|---|---|---|")
-    for r in results:
-        lines.append(f"| {r['group']} | {r['run']} | {r['auc']:.4f} | {r['amex']:.4f} | {r['brier']:.4f} | "
-                     f"{r.get('n_params', '')} | {r.get('epochs', '')} |")
+    for r in agg.itertuples():
+        lines.append(f"| {r.group} | {r.run} | {r.auc_mean:.4f}{_spread(r.auc_std, n_seeds)} | "
+                     f"{r.auc_mean - base_auc:+.4f} | {r.amex_mean:.4f}{_spread(r.amex_std, n_seeds)} | "
+                     f"{r.brier_mean:.4f} | {r.diverged}/{r.n_seeds} |")
     with open(os.path.join(out_dir, "RESULTS.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(out_dir, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
+
+
+def _spread(std, n_seeds):
+    return f" ± {std:.4f}" if n_seeds > 1 and np.isfinite(std) else ""

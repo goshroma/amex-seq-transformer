@@ -2,9 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from conftest import synthetic
 
 from src import train as train_mod
-from conftest import synthetic
 from src.data import MAX_LEN, prepare
 from src.metrics import amex_metric, evaluate
 from src.models import LayerNorm, SeqGRU, SeqTransformer
@@ -53,7 +53,7 @@ def test_normalization_is_fit_on_train_split_only(tmp_path):
     victim = te.ids[0]
     b.mkdir()
     _write_fake_amex(b, outlier_ids={victim})
-    tr2, _, te2 = prepare("amex", str(b))
+    tr2, _, _ = prepare("amex", str(b))
     assert list(tr.ids) == list(tr2.ids)
     np.testing.assert_allclose(tr.x_num, tr2.x_num, atol=1e-6)
 
@@ -100,7 +100,7 @@ def test_divergence_keeps_best_checkpoint_and_reports_it(monkeypatch):
         return out * float("nan") if calls["n"] > 2 * (600 // 128) else out
 
     monkeypatch.setattr(train_mod.nn, "BCEWithLogitsLoss", lambda: flaky_loss)
-    model, hist, info = train_mod.train({"epochs": 5, "batch_size": 128, "d_model": 16, "n_layers": 1,
+    model, _, info = train_mod.train({"epochs": 5, "batch_size": 128, "d_model": 16, "n_layers": 1,
                                          "d_ff": 32}, d, d, verbose=False)
     assert info["diverged_epoch"] == 2
     assert np.isfinite(info["best_val_auc"])
@@ -112,3 +112,16 @@ def test_metrics_reject_single_class_labels():
         evaluate(np.zeros(10), np.random.rand(10))
     with pytest.raises(ValueError):
         amex_metric(np.zeros(10), np.random.rand(10))
+
+
+def test_report_aggregates_seeds_and_counts_divergence(tmp_path):
+    from src.analysis import write_report
+    rows = [{"group": "baseline", "run": "base", "seed": s, "auc": a, "amex": 0.5, "brier": 0.1, "diverged_epoch": None}
+            for s, a in [(0, 0.80), (1, 0.82)]]
+    rows += [{"group": "warmup", "run": "no warmup", "seed": 0, "auc": 0.79, "amex": 0.5, "brier": 0.1, "diverged_epoch": 3},
+             {"group": "warmup", "run": "no warmup", "seed": 1, "auc": 0.81, "amex": 0.5, "brier": 0.1, "diverged_epoch": None}]
+    write_report(rows, {"data": "t", "n_customers": 1, "device": "cpu", "seeds": [0, 1]}, tmp_path)
+    text = (tmp_path / "RESULTS.md").read_text()
+    assert "0.8100 ± 0.0141" in text
+    assert "| -0.0100 |" in text
+    assert "1/2 |" in text

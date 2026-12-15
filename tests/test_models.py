@@ -2,8 +2,8 @@ import math
 
 import numpy as np
 import torch
-
 from conftest import synthetic
+
 from src.data import MAX_LEN
 from src.metrics import amex_metric
 from src.models import LayerNorm, MultiHeadAttention, SeqTransformer
