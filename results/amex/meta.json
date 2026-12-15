@@ -1,0 +1,11 @@
+{
+  "data": "amex",
+  "n_customers": 30000,
+  "device": "cuda",
+  "epochs": 15,
+  "seeds": [
+    0,
+    1
+  ],
+  "runtime_min": 11.3
+}
