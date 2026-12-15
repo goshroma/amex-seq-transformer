@@ -1,0 +1,7 @@
+{
+  "data": "synthetic",
+  "n_customers": 6000,
+  "device": "cpu",
+  "epochs": 12,
+  "runtime_min": 5.6
+}
