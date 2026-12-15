@@ -88,6 +88,9 @@ def train(cfg, train_data, val_data, device=None, verbose=True):
     cfg = {**DEFAULT_CFG, **cfg}
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     set_seed(cfg["seed"])
+    if len(train_data) < cfg["batch_size"]:
+        raise ValueError(f"train split has {len(train_data)} customers, fewer than batch_size={cfg['batch_size']}; "
+                         "lower batch_size or use more customers")
     model = build_model(cfg, train_data.x_num.shape[-1], train_data.cat_cardinalities).to(device)
     loader = DataLoader(SeqDataset(train_data), batch_size=cfg["batch_size"], shuffle=True, drop_last=True)
     opt = make_optimizer(model, cfg)
@@ -97,7 +100,7 @@ def train(cfg, train_data, val_data, device=None, verbose=True):
     scaler = torch.amp.GradScaler(enabled=use_amp)
 
     history = []
-    best_auc, best_state, bad_epochs = -1.0, None, 0
+    best_auc, best_state, bad_epochs, diverged_epoch = -1.0, None, 0, None
     for epoch in range(cfg["epochs"]):
         model.train()
         t0 = time.time()
@@ -121,6 +124,7 @@ def train(cfg, train_data, val_data, device=None, verbose=True):
             losses.append(loss.item())
         if diverged:
             history.append({"epoch": epoch, "diverged": True})
+            diverged_epoch = epoch
             break
         val = evaluate(val_data.y, predict(model, val_data, device))
         mean_norms = {k: float(np.mean([n[k] for n in norms if k in n])) for k in norms[0]}
@@ -137,4 +141,5 @@ def train(cfg, train_data, val_data, device=None, verbose=True):
     if best_state is not None:
         model.load_state_dict(best_state)
     n_params = sum(p.numel() for p in model.parameters())
-    return model, history, {"n_params": n_params, "best_val_auc": best_auc, "device": device}
+    return model, history, {"n_params": n_params, "best_val_auc": best_auc if best_state is not None else float("nan"),
+                            "diverged_epoch": diverged_epoch, "has_checkpoint": best_state is not None, "device": device}
