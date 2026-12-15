@@ -12,9 +12,11 @@ class LayerNorm(nn.Module):
         self.eps = eps
 
     def forward(self, x):
-        mu = x.mean(-1, keepdim=True)
-        var = x.var(-1, keepdim=True, unbiased=False)
-        return self.gamma * (x - mu) / torch.sqrt(var + self.eps) + self.beta
+        x32 = x.float()
+        mu = x32.mean(-1, keepdim=True)
+        var = x32.var(-1, keepdim=True, unbiased=False)
+        out = self.gamma.float() * (x32 - mu) * torch.rsqrt(var + self.eps) + self.beta.float()
+        return out.to(x.dtype)
 
 
 class MultiHeadAttention(nn.Module):
