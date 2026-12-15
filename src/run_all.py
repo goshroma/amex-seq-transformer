@@ -3,6 +3,7 @@ import json
 import os
 import time
 
+import numpy as np
 import torch
 
 from .analysis import (
@@ -12,7 +13,8 @@ from .analysis import (
     plot_grad_norms,
     write_report,
 )
-from .baseline import run_xgboost
+from .baseline import aggregate, run_xgboost
+from .compare import compare
 from .data import prepare
 from .metrics import evaluate
 from .train import predict, train
@@ -48,6 +50,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=None, help="run only these ablation groups")
     ap.add_argument("--skip_xgb", action="store_true")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0], help="model seeds; the data split stays fixed")
+    ap.add_argument("--n_boot", type=int, default=2000)
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
 
@@ -59,11 +62,13 @@ def main():
     print(f"data: {len(tr)} train / {len(va)} val / {len(te)} test, {tr.x_num.shape[-1]} numeric, "
           f"{len(tr.cat_cardinalities)} categorical, default rate {tr.y.mean():.3f}, loaded in {time.time() - t0:.0f}s")
 
-    results, histories = [], {}
+    results, histories, preds, pred_runs = [], {}, [], []
     if not args.skip_xgb and (args.only is None or "model" in args.only):
         for seed in args.seeds:
             print(f"[model] XGBoost on aggregated features, seed {seed}")
-            m, _ = run_xgboost(tr, va, te, seed=seed)
+            m, xgb_model = run_xgboost(tr, va, te, seed=seed)
+            preds.append(xgb_model.predict_proba(aggregate(te))[:, 1])
+            pred_runs.append({"run": "XGBoost (aggregated)", "seed": seed})
             results.append({"group": "model", "run": "XGBoost (aggregated)", "seed": seed, **m})
 
     base_model = None
@@ -76,7 +81,10 @@ def main():
             model, hist, info = train(cfg, tr, va, device)
             histories[f"{name}|seed{seed}"] = hist
             if info["has_checkpoint"]:
-                metrics = evaluate(te.y, predict(model, te, device))
+                prob = predict(model, te, device)
+                metrics = evaluate(te.y, prob)
+                preds.append(prob)
+                pred_runs.append({"run": name, "seed": seed})
             else:
                 metrics = {"auc": float("nan"), "amex": float("nan"), "brier": float("nan")}
             results.append({"group": group, "run": name, "seed": seed, **metrics, "n_params": info["n_params"],
@@ -86,6 +94,10 @@ def main():
 
     with open(os.path.join(args.out, "histories.json"), "w") as f:
         json.dump(histories, f)
+    np.savez_compressed(os.path.join(args.out, "test_preds.npz"), y=te.y, ids=te.ids,
+                        preds=np.stack(preds).astype(np.float32))
+    with open(os.path.join(args.out, "test_preds_runs.json"), "w") as f:
+        json.dump(pred_runs, f, indent=1)
 
     first = {k.split("|")[0]: v for k, v in histories.items() if k.endswith(f"|seed{args.seeds[0]}")}
     base = ABLATIONS[0][1]
@@ -111,6 +123,11 @@ def main():
                            "epochs": args.epochs, "seeds": args.seeds, "runtime_min": round((time.time() - t0) / 60, 1)}, args.out)
     with open(os.path.join(args.out, "RESULTS.md")) as f:
         print(f.read())
+    if any(r["run"] == ABLATIONS[0][1] for r in pred_runs):
+        print("running paired bootstrap against the baseline...")
+        compare(args.out, ABLATIONS[0][1], n_boot=args.n_boot)
+        with open(os.path.join(args.out, "COMPARISON.md")) as f:
+            print(f.read())
 
 
 if __name__ == "__main__":
