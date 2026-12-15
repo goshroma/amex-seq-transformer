@@ -3,7 +3,8 @@ import math
 import numpy as np
 import torch
 
-from src.data import MAX_LEN, make_synthetic
+from conftest import synthetic
+from src.data import MAX_LEN
 from src.metrics import amex_metric
 from src.models import LayerNorm, MultiHeadAttention, SeqTransformer
 
@@ -31,7 +32,7 @@ def test_attention_matches_torch_sdpa():
 
 def test_padding_does_not_change_prediction():
     torch.manual_seed(0)
-    d = make_synthetic(n_customers=50, seed=1)
+    d = synthetic(50, seed=1)
     model = SeqTransformer(d.x_num.shape[-1], d.cat_cardinalities, dropout=0.0).eval()
     xn, xc, m = torch.from_numpy(d.x_num), torch.from_numpy(d.x_cat), torch.from_numpy(d.mask)
     i = int(np.where(d.mask.sum(1) < MAX_LEN)[0][0])
@@ -43,7 +44,7 @@ def test_padding_does_not_change_prediction():
 
 
 def test_output_shapes_and_attention():
-    d = make_synthetic(n_customers=8, seed=2)
+    d = synthetic(8, seed=2)
     model = SeqTransformer(d.x_num.shape[-1], d.cat_cardinalities, n_layers=2, n_heads=4)
     logits, attns = model(torch.from_numpy(d.x_num), torch.from_numpy(d.x_cat), torch.from_numpy(d.mask), return_attn=True)
     assert logits.shape == (8,)

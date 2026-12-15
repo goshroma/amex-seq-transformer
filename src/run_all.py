@@ -7,7 +7,7 @@ import torch
 
 from .analysis import attention_by_month, plot_attention, plot_curves, plot_grad_norms, write_report
 from .baseline import run_xgboost
-from .data import get_data, split
+from .data import prepare
 from .metrics import evaluate
 from .train import predict, train
 
@@ -47,10 +47,10 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     t0 = time.time()
-    data = get_data(args.data, args.data_dir, args.n_customers)
-    tr, va, te = split(data)
+    tr, va, te = prepare(args.data, args.data_dir, args.n_customers)
+    n_total = len(tr) + len(va) + len(te)
     print(f"data: {len(tr)} train / {len(va)} val / {len(te)} test, {tr.x_num.shape[-1]} numeric, "
-          f"{len(tr.cat_cardinalities)} categorical, default rate {data.y.mean():.3f}, loaded in {time.time() - t0:.0f}s")
+          f"{len(tr.cat_cardinalities)} categorical, default rate {tr.y.mean():.3f}, loaded in {time.time() - t0:.0f}s")
 
     results, histories = [], {}
     if not args.skip_xgb and (args.only is None or "model" in args.only):
@@ -92,7 +92,7 @@ def main():
         plot_attention(att, os.path.join(args.out, "attention_by_month.png"))
         torch.save(base_model.state_dict(), os.path.join(args.out, "baseline_transformer.pt"))
 
-    write_report(results, {"data": args.data, "n_customers": len(data), "device": device,
+    write_report(results, {"data": args.data, "n_customers": n_total, "device": device,
                            "epochs": args.epochs, "runtime_min": round((time.time() - t0) / 60, 1)}, args.out)
     print(open(os.path.join(args.out, "RESULTS.md")).read())
 
