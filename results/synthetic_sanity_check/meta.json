@@ -3,5 +3,9 @@
   "n_customers": 6000,
   "device": "cpu",
   "epochs": 12,
-  "runtime_min": 5.6
+  "seeds": [
+    0,
+    1
+  ],
+  "runtime_min": 9.9
 }

@@ -1,22 +1,22 @@
-# Results (synthetic, 6000 customers, device cpu)
+# Results (synthetic, 6000 customers, 2 seed(s), device cpu)
 
-| Group | Run | Test AUC | AmEx metric | Brier | Params | Epochs |
+| Group | Run | Test AUC | Δ AUC vs baseline | AmEx metric | Brier | Diverged runs |
 |---|---|---|---|---|---|---|
-| model | XGBoost (aggregated) | 0.9104 | 0.6458 | 0.1214 |  |  |
-| baseline | transformer (pre-LN, learned PE, AdamW, warmup) | 0.9052 | 0.6383 | 0.1247 | 104193 | 12 |
-| normalization | post-LN | 0.8969 | 0.6278 | 0.1302 | 104065 | 12 |
-| normalization | no LayerNorm | 0.9006 | 0.6426 | 0.1283 | 103297 | 12 |
-| optimizer | SGD+momentum | 0.8745 | 0.5721 | 0.1451 | 104193 | 12 |
-| optimizer | Adam | 0.9051 | 0.6383 | 0.1247 | 104193 | 12 |
-| warmup | no warmup, lr 3e-3 | 0.9080 | 0.6301 | 0.1248 | 104193 | 8 |
-| warmup | warmup, lr 3e-3 | 0.9095 | 0.6515 | 0.1259 | 104193 | 11 |
-| positional | sinusoidal PE | 0.9121 | 0.6553 | 0.1200 | 103297 | 10 |
-| positional | no PE | 0.8984 | 0.6182 | 0.1278 | 103297 | 12 |
-| heads | 1 head | 0.9104 | 0.6458 | 0.1220 | 104193 | 12 |
-| heads | 8 heads | 0.9052 | 0.6383 | 0.1242 | 104193 | 12 |
-| depth | 1 layer | 0.9133 | 0.6454 | 0.1198 | 37249 | 12 |
-| depth | 6 layers | 0.9024 | 0.6222 | 0.1293 | 204609 | 12 |
-| dropout | dropout 0.0 | 0.9032 | 0.6386 | 0.1273 | 104193 | 11 |
-| dropout | dropout 0.3 | 0.8984 | 0.6126 | 0.1305 | 104193 | 12 |
-| init | PyTorch default init | 0.9063 | 0.6239 | 0.1251 | 104193 | 12 |
-| model | GRU | 0.9159 | 0.6546 | 0.1190 | 52609 | 11 |
+| model | XGBoost (aggregated) | 0.9105 ± 0.0005 | +0.0028 | 0.6526 ± 0.0005 | 0.1218 | 0/2 |
+| baseline | transformer (pre-LN, learned PE, AdamW, warmup) | 0.9078 ± 0.0001 | +0.0000 | 0.6481 ± 0.0022 | 0.1238 | 0/2 |
+| normalization | post-LN | 0.8981 ± 0.0042 | -0.0096 | 0.6157 ± 0.0341 | 0.1301 | 0/2 |
+| normalization | no LayerNorm | 0.9038 ± 0.0008 | -0.0039 | 0.6548 ± 0.0212 | 0.1269 | 0/2 |
+| optimizer | SGD+momentum | 0.8850 ± 0.0051 | -0.0227 | 0.5815 ± 0.0020 | 0.1381 | 0/2 |
+| optimizer | Adam | 0.9077 ± 0.0001 | -0.0000 | 0.6481 ± 0.0022 | 0.1238 | 0/2 |
+| warmup | no warmup, lr 3e-3 | 0.9091 ± 0.0016 | +0.0013 | 0.6483 ± 0.0054 | 0.1245 | 0/2 |
+| warmup | warmup, lr 3e-3 | 0.9099 ± 0.0028 | +0.0022 | 0.6381 ± 0.0099 | 0.1238 | 0/2 |
+| positional | sinusoidal PE | 0.9135 ± 0.0017 | +0.0058 | 0.6528 ± 0.0022 | 0.1202 | 0/2 |
+| positional | no PE | 0.8973 ± 0.0000 | -0.0105 | 0.6321 ± 0.0212 | 0.1294 | 0/2 |
+| heads | 1 head | 0.9105 ± 0.0009 | +0.0028 | 0.6414 ± 0.0166 | 0.1219 | 0/2 |
+| heads | 8 heads | 0.9067 ± 0.0004 | -0.0011 | 0.6487 ± 0.0004 | 0.1243 | 0/2 |
+| depth | 1 layer | 0.9126 ± 0.0045 | +0.0049 | 0.6453 ± 0.0210 | 0.1206 | 0/2 |
+| depth | 6 layers | 0.9090 ± 0.0008 | +0.0013 | 0.6416 ± 0.0031 | 0.1242 | 0/2 |
+| dropout | dropout 0.0 | 0.9011 ± 0.0017 | -0.0066 | 0.6315 ± 0.0166 | 0.1308 | 0/2 |
+| dropout | dropout 0.3 | 0.9030 ± 0.0031 | -0.0048 | 0.6217 ± 0.0047 | 0.1284 | 0/2 |
+| init | PyTorch default init | 0.9023 ± 0.0010 | -0.0055 | 0.6271 ± 0.0081 | 0.1292 | 0/2 |
+| model | GRU | 0.9153 ± 0.0002 | +0.0075 | 0.6546 ± 0.0021 | 0.1186 | 0/2 |
