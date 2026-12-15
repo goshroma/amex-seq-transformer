@@ -156,9 +156,14 @@ class SeqGRU(nn.Module):
         self.head = nn.Linear(d_model, 1)
 
     def forward(self, x_num, x_cat, mask, return_attn=False):
-        h = self.embed(x_num, x_cat) * mask[..., None]
-        out, _ = self.gru(h)
-        logits = self.head(out[:, -1]).squeeze(-1)
+        h = self.embed(x_num, x_cat)
+        T = mask.size(1)
+        lengths = mask.sum(1)
+        src = (torch.arange(T, device=mask.device)[None, :] + (T - lengths)[:, None]) % T
+        h = torch.gather(h, 1, src[..., None].expand(-1, -1, h.size(-1)))
+        packed = nn.utils.rnn.pack_padded_sequence(h, lengths.clamp(min=1).cpu(), batch_first=True, enforce_sorted=False)
+        _, h_n = self.gru(packed)
+        logits = self.head(h_n[-1]).squeeze(-1)
         return (logits, []) if return_attn else logits
 
 
