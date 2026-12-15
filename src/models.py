@@ -130,6 +130,9 @@ class SeqTransformer(nn.Module):
                 nn.init.xavier_uniform_(p)
             elif name.endswith("bias"):
                 nn.init.zeros_(p)
+        with torch.no_grad():
+            for emb in self.embed.cats:
+                emb.weight[emb.padding_idx].zero_()
 
     def forward(self, x_num, x_cat, mask, return_attn=False):
         h = self.embed(x_num, x_cat)
