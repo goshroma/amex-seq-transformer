@@ -120,7 +120,7 @@ At this project's length of 14 tokens (13 months plus `[CLS]`), the scratch vers
 
 ## Bugs hit
 
-All six were found in a review pass after the first working version. Each has a regression test in `tests/test_audit_regressions.py` that fails on the old code.
+All six were found in a review pass after the first working version. Each has a regression test in `tests/test_regressions.py` that fails on the old code.
 
 1. **Test statistics leaked into normalization.** `load_amex` clipped and standardized features using all customers, then the data was split. I found it by changing one test-set customer's `P_2` to 1e6 and checking whether the train arrays changed: they did. Fix: `prepare()` now splits first and `fit_normalizer` uses only masked train rows. Test: `test_normalization_is_fit_on_train_split_only` writes two parquet fixtures that differ only in a test customer and asserts identical train tensors.
 
@@ -137,11 +137,11 @@ All six were found in a review pass after the first working version. Each has a 
 ## Tests
 
 ```bash
-python -m pytest -q tests      # 15 tests, about 2 s on CPU
+python -m pytest -q tests      # 20 tests, about 20 s on CPU
 ruff check src tests benchmarks
 ```
 
-`tests/test_models.py` checks the from-scratch components against PyTorch references, that padded months can't change a transformer prediction, and the AmEx metric bounds. `tests/test_audit_regressions.py` covers the bugs above, with small parquet fixtures written to `tmp_path` in the real AmEx column layout.
+`tests/test_models.py` checks the from-scratch components against PyTorch references, that padded months can't change a transformer prediction, and the AmEx metric bounds. `tests/test_regressions.py` covers the bugs above, with small parquet fixtures written to `tmp_path` in the real AmEx column layout.
 
 ## Limitations
 
