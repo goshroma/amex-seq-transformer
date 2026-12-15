@@ -1,0 +1,146 @@
+[
+ {
+  "run": "XGBoost (aggregated)",
+  "seed": 0
+ },
+ {
+  "run": "XGBoost (aggregated)",
+  "seed": 1
+ },
+ {
+  "run": "transformer (pre-LN, learned PE, AdamW, warmup)",
+  "seed": 0
+ },
+ {
+  "run": "transformer (pre-LN, learned PE, AdamW, warmup)",
+  "seed": 1
+ },
+ {
+  "run": "post-LN",
+  "seed": 0
+ },
+ {
+  "run": "post-LN",
+  "seed": 1
+ },
+ {
+  "run": "no LayerNorm",
+  "seed": 0
+ },
+ {
+  "run": "no LayerNorm",
+  "seed": 1
+ },
+ {
+  "run": "SGD+momentum",
+  "seed": 0
+ },
+ {
+  "run": "SGD+momentum",
+  "seed": 1
+ },
+ {
+  "run": "Adam",
+  "seed": 0
+ },
+ {
+  "run": "Adam",
+  "seed": 1
+ },
+ {
+  "run": "no warmup, lr 3e-3",
+  "seed": 0
+ },
+ {
+  "run": "no warmup, lr 3e-3",
+  "seed": 1
+ },
+ {
+  "run": "warmup, lr 3e-3",
+  "seed": 0
+ },
+ {
+  "run": "warmup, lr 3e-3",
+  "seed": 1
+ },
+ {
+  "run": "sinusoidal PE",
+  "seed": 0
+ },
+ {
+  "run": "sinusoidal PE",
+  "seed": 1
+ },
+ {
+  "run": "no PE",
+  "seed": 0
+ },
+ {
+  "run": "no PE",
+  "seed": 1
+ },
+ {
+  "run": "1 head",
+  "seed": 0
+ },
+ {
+  "run": "1 head",
+  "seed": 1
+ },
+ {
+  "run": "8 heads",
+  "seed": 0
+ },
+ {
+  "run": "8 heads",
+  "seed": 1
+ },
+ {
+  "run": "1 layer",
+  "seed": 0
+ },
+ {
+  "run": "1 layer",
+  "seed": 1
+ },
+ {
+  "run": "6 layers",
+  "seed": 0
+ },
+ {
+  "run": "6 layers",
+  "seed": 1
+ },
+ {
+  "run": "dropout 0.0",
+  "seed": 0
+ },
+ {
+  "run": "dropout 0.0",
+  "seed": 1
+ },
+ {
+  "run": "dropout 0.3",
+  "seed": 0
+ },
+ {
+  "run": "dropout 0.3",
+  "seed": 1
+ },
+ {
+  "run": "PyTorch default init",
+  "seed": 0
+ },
+ {
+  "run": "PyTorch default init",
+  "seed": 1
+ },
+ {
+  "run": "GRU",
+  "seed": 0
+ },
+ {
+  "run": "GRU",
+  "seed": 1
+ }
+]
