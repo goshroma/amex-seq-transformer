@@ -2,7 +2,7 @@
 
 I wrote a transformer encoder in plain PyTorch (no `nn.Transformer`, no `nn.MultiheadAttention`, no `nn.LayerNorm`) and used it to predict credit card default from each customer's last 13 monthly statements in the [AmEx Default Prediction](https://www.kaggle.com/competitions/amex-default-prediction) data. I compared it against XGBoost and a GRU, and ran ablations to see which transformer design choices actually matter on this kind of data.
 
-Background: I work in business banking (credit origination for business clients), so I wanted to see how far a sequence model gets on monthly statement data compared with the gradient-boosting approach that usually wins on tabular credit data.
+Background: I work in banking, so I wanted to see how far a sequence model gets on monthly statement data compared with the gradient-boosting approach that usually wins on tabular credit data.
 
 ## Results
 
